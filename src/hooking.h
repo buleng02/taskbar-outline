@@ -3,7 +3,7 @@
 #include <windows.h>
 
 // Minimal x64 inline hook engine (absolute-jump patch + relocated trampoline).
-// Replaces Windhawk's Wh_SetFunctionHook / Wh_ApplyHookOperations.
+// Replaces the engine's Wh_SetFunctionHook / Wh_ApplyHookOperations.
 namespace Hook {
 
 // Installs a hook. On success *trampolineOut receives a callable copy of the

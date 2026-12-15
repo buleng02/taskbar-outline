@@ -1,4 +1,4 @@
-// ==WindhawkMod==
+// ==Mod==
 // @id              taskbar-text-outline
 // @name            Taskbar Text Outline
 // @description     Adds a real glyph outline to taskbar text (labels, clock, date, tray text, search box) and a translucent contrast plate behind taskbar buttons/icons, so a transparent taskbar stays readable over any background.
@@ -7,9 +7,9 @@
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowsapp -luser32 -ladvapi32
-// ==/WindhawkMod==
+// ==/Mod==
 
-// ==WindhawkModReadme==
+// ==ModReadme==
 /*
 # Taskbar Text Outline
 
@@ -19,13 +19,13 @@
 - 电池图标的字形（Grid#BatteryGlyphGrid 下的无名 TextBlock）也在托盘文字一组里描边。
 - 描边颜色默认自动：浅色文字配深色描边，深色文字配浅色描边（读取文字实际前景色；读不到时按 Windows 深/浅色设置判断）。
 - 图标衬底：给 Taskbar.* / SystemTray.* 里的 Border#BackgroundElement（任务栏按钮）和 Border#BackgroundBorder（托盘按钮）设置圆角衬底。
-- 需要 Windows 11 与 Windhawk。启停模组或改设置后，若任务栏没刷新，重启一次 explorer.exe。
+- 需要 Windows 11。启停模组或改设置后，若任务栏没刷新，重启一次 explorer.exe。
 
 和 TranslucentTB 的 Clear 模式配合使用效果最好。
 */
-// ==/WindhawkModReadme==
+// ==/ModReadme==
 
-// ==WindhawkModSettings==
+// ==ModSettings==
 /*
 - TextOutline: true
   $name: 文字描边
@@ -65,7 +65,7 @@
 - OutlineSearch: true
   $name: 描边搜索框文字
 */
-// ==/WindhawkModSettings==
+// ==/ModSettings==
 
 #include <windhawk_utils.h>
 

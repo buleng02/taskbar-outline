@@ -34,7 +34,7 @@ try {
 if (-not $exists) {
     $body = @{
         name        = $Repository
-        description = 'Taskbar text outline + icon plate for Windows 11, standalone (no Windhawk needed)'
+        description = 'Taskbar text outline + icon plate for Windows 11, standalone taskbar text outline and icon plate'
         private     = $false
         has_issues  = $true
         has_wiki    = $false

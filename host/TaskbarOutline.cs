@@ -1,6 +1,6 @@
 // TaskbarOutline - standalone host for the taskbar text outline / plate mod.
 // Injects TaskbarOutline.Mod.dll into explorer.exe, keeps it injected across
-// shell restarts, and provides a small settings UI. No Windhawk required.
+// shell restarts, and provides a small settings UI. No external mod platform required.
 
 using System;
 using System.Diagnostics;

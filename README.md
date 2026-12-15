@@ -125,7 +125,8 @@ pwsh -File .\build.ps1
 依赖：
 
 - `clang++`（LLVM 或 Visual Studio 的 C++ 工具链），C++23
-- C++/WinRT 头文件（NuGet 包 `Microsoft.Windows.CppWinRT`，用 `CPPWINRT_INCLUDE` 指向其 `include` 目录）
+- C++/WinRT 头文件，以及本仓库兼容层用的 `windhawk_api.h` / `windhawk_utils.h` 头文件声明；
+  把 `CPPWINRT_INCLUDE` 指向同时包含 `winrt\` 与这两个头文件的目录即可（NuGet 包 `Microsoft.Windows.CppWinRT` 提供 `winrt\`）
 - .NET Framework 4.8 的 `csc.exe`（系统自带）
 
 产物：`dist\TaskbarOutline.exe`、`dist\TaskbarOutline.Mod.dll`、`dist\Uninstall.exe`。
