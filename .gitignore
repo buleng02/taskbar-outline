@@ -1,0 +1,18 @@
+# 构建产物
+dist/*.exe
+dist/*.dll
+dist/symbols/
+build/
+*.pdb
+*.ilk
+*.obj
+*.exp
+
+# 运行日志
+*.log
+host-trace.txt
+
+# 本地工具链/编辑器
+.vs/
+.vscode/
+*.user
