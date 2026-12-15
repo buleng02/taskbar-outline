@@ -3,6 +3,11 @@
 > Windows 11 任务栏「文字描边 + 图标衬底」，独立进程实现，不需要 Windhawk、不需要管理员权限。
 > 仓库：<https://github.com/buleng02/taskbar-outline>
 
+## 下载
+
+到 [Releases](https://github.com/buleng02/taskbar-outline/releases/latest) 下载 `TaskbarOutline-release.zip`，
+解压后运行 `TaskbarOutline.exe` 即可（首次运行会把程序装到 `%LOCALAPPDATA%\TaskbarOutline` 并注册开机自启）。
+
 把原来 Windhawk 里的 `taskbar-text-outline` 模组改成 **独立程序**：一个常驻托盘的小工具 + 一个注入到 `explorer.exe` 的模块。运行期间 **完全不需要 Windhawk**，不需要管理员权限，不需要 Windhawk 服务。
 
 功能与原来一致：
