@@ -88,6 +88,7 @@ Wh_ModSettingsChanged: leftPlate=0 ... -> plates released: 14 -> plates applied:
 | 现象 | 处理 |
 |---|---|
 | 任务栏没变化 | 看 `taskbar-outline.log` 是否有 `mod init ok`；再看 `%TEMP%\taskbar-outline-debug.log` 是否有 `hook:` / `scan:` |
+| **托盘里找不到图标** | 图标默认可能被 Windows 收进 `^` 里。程序启动后会自动把图标设为"始终显示"（写 `HKCU\Control Panel\NotifyIconSettings` 的 `IsPromoted=1`）。若日志出现 `tray icon registration failed`，说明是系统托盘服务本身异常（连系统自带托盘程序也注册不上），注销或重启一次即可恢复 |
 | 日志里有 `symbol not found` | 系统更新后 `Taskbar.View.dll` 变了：运行 `tools\refresh-symbols.ps1` 重新下载 PDB，然后重启任务栏 |
 | explorer 反复重启 | 托盘程序会自动暂停注入并提示；点“恢复注入”前先看日志 |
 | 想彻底停用 | 托盘菜单“退出”，并删除自启项；注销或重启一次 explorer 即可完全卸载注入 |

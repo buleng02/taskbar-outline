@@ -62,6 +62,9 @@ namespace TaskbarOutline
 
         [DllImport("user32.dll")]
         internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+        [DllImport("user32.dll")]
+        internal static extern bool DestroyIcon(IntPtr icon);
     }
 
     internal sealed class Settings
@@ -593,6 +596,8 @@ namespace TaskbarOutline
         private DateTime _lastInject = DateTime.MinValue;
         private int _recentRestarts;
         private int _pollCount = 0;
+        private bool _trayFailed;
+        private bool _pendingTrayWarning;
         private int _lastInjectedPid;
         private DateTime _lastAttempt = DateTime.MinValue;
         private DateTime _pidFirstSeen = DateTime.UtcNow;
@@ -626,6 +631,9 @@ namespace TaskbarOutline
             _watch.Start();
 
             Log("host started, dll=" + dllPath);
+            var verify = new Thread(VerifyTrayIcon);
+            verify.IsBackground = true;
+            verify.Start();
         }
 
         private static Icon BuildIcon()
@@ -644,12 +652,97 @@ namespace TaskbarOutline
                     graphics.DrawRectangle(pen, 9, 9, 14, 14);
                 }
             }
-            return Icon.FromHandle(bitmap.GetHicon());
+            // Clone before releasing the temporary HICON, otherwise the icon
+            // handle can die with the bitmap and the shell shows nothing.
+            IntPtr handle = bitmap.GetHicon();
+            try
+            {
+                using (Icon temporary = Icon.FromHandle(handle))
+                {
+                    return (Icon)temporary.Clone();
+                }
+            }
+            finally
+            {
+                Native.DestroyIcon(handle);
+                bitmap.Dispose();
+            }
+        }
+
+        // Waits for the shell to record our notification icon, then asks Windows
+        // to keep it in the visible tray instead of the hidden overflow area.
+        // If the shell never records it, the tray itself is in a bad state, so we
+        // surface the settings window rather than failing silently.
+        private void VerifyTrayIcon()
+        {
+            try
+            {
+                for (int attempt = 0; attempt < 12; attempt++)
+                {
+                    Thread.Sleep(500);
+                    string key = FindNotifyIconKey();
+                    if (key == null) continue;
+
+                    using (RegistryKey entry = Registry.CurrentUser.OpenSubKey(
+                        @"Control Panel\NotifyIconSettings\" + key, true))
+                    {
+                        if (entry != null && !Equals(entry.GetValue("IsPromoted"), 1))
+                        {
+                            entry.SetValue("IsPromoted", 1, RegistryValueKind.DWord);
+                        }
+                    }
+                    Log("tray icon registered");
+                    return;
+                }
+
+                Log("tray icon registration failed: the shell refused new icons");
+                _trayFailed = true;
+                _pendingTrayWarning = true;
+            }
+            catch (Exception error)
+            {
+                Program.Trace("tray verify error: " + error.Message);
+            }
+        }
+
+        private static string FindNotifyIconKey()
+        {
+            string self = Application.ExecutablePath;
+            using (RegistryKey root = Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings"))
+            {
+                if (root == null) return null;
+                foreach (string name in root.GetSubKeyNames())
+                {
+                    using (RegistryKey entry = root.OpenSubKey(name))
+                    {
+                        if (entry == null) continue;
+                        string path = entry.GetValue("ExecutablePath") as string;
+                        if (path == null) continue;
+                        if (path.Equals(self, StringComparison.OrdinalIgnoreCase) ||
+                            path.EndsWith("\\" + Path.GetFileName(self), StringComparison.OrdinalIgnoreCase) &&
+                            path.IndexOf("TaskbarOutline", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            return name;
+                        }
+                    }
+                }
+            }
+            return null;
         }
 
         private void Poll()
         {
             _pollCount++;
+            if (_pendingTrayWarning)
+            {
+                _pendingTrayWarning = false;
+                ShowSettings();
+                MessageBox.Show(
+                    "系统托盘目前无法注册新图标（连 Windows 自带的托盘程序也注册失败，Shell_NotifyIcon 返回\"拒绝访问\"）。\n\n" +
+                    "这是资源管理器/托盘服务的临时状态：注销或重启一次即可恢复，图标随后会出现在任务栏右下角。\n\n" +
+                    "程序本身仍在运行，注入与描边功能不受影响。",
+                    "Taskbar Outline", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             try
             {
                 PollCore();
