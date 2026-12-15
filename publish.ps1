@@ -107,7 +107,11 @@ try {
             -Headers $headers -Method Post -Body $releaseBody -ContentType 'application/json' -TimeoutSec 30
         Write-Output ("release created: " + $release.html_url)
 
-        $uploadBase = ($release.upload_url -replace '\{.*$', '')
+        # 创建响应里的 upload_url 偶发为空，重新按 tag 取一次更稳
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Owner/$Repository/releases/tags/$tag" `
+            -Headers $headers -TimeoutSec 30
+        $uploadBase = ($release.upload_url -split '\{')[0]
+        if (-not $uploadBase) { throw 'release upload_url missing' }
         $zipBytes = [System.IO.File]::ReadAllBytes($zip)
         Invoke-RestMethod -Uri "$uploadBase?name=TaskbarOutline-release.zip" -Headers $headers `
             -Method Post -Body $zipBytes -ContentType 'application/zip' -TimeoutSec 300 | Out-Null
