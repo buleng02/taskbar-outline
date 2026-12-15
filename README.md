@@ -1,125 +1,120 @@
-# TaskbarOutline —— 不依赖 Windhawk 的独立工具
+# TaskbarOutline
 
-> Windows 11 任务栏「文字描边 + 图标衬底」，独立进程实现，不需要 Windhawk、不需要管理员权限。
-> 仓库：<https://github.com/buleng02/taskbar-outline>
+Windows 11 任务栏增强小工具：给任务栏文字加一圈描边，给图标加圆角衬底，让它在透明 / 半透明任务栏和复杂壁纸上依然清晰可读。
 
-## 下载
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows%2011-0078D4)
+[![Release](https://img.shields.io/github/v/release/buleng02/taskbar-outline)](https://github.com/buleng02/taskbar-outline/releases/latest)
 
-到 [Releases](https://github.com/buleng02/taskbar-outline/releases/latest) 下载 `TaskbarOutline-release.zip`，
-解压后运行 `TaskbarOutline.exe` 即可（首次运行会把程序装到 `%LOCALAPPDATA%\TaskbarOutline` 并注册开机自启）。
+![开启前后对比](docs/taskbar-compare.png)
 
-把原来 Windhawk 里的 `taskbar-text-outline` 模组改成 **独立程序**：一个常驻托盘的小工具 + 一个注入到 `explorer.exe` 的模块。运行期间 **完全不需要 Windhawk**，不需要管理员权限，不需要 Windhawk 服务。
+<sub>深色壁纸 + 半透明任务栏（TranslucentTB）。上图：原生效果，图标和文字直接压在壁纸上，遇到亮部就糊成一片；下图：开启后，托盘图标有独立衬底，时钟/日期文字带描边，任何背景上都清楚。</sub>
 
-功能与原来一致：
+![托盘区域放大对比](docs/tray-zoom.png)
 
-- **文字描边**：任务栏按钮标签、时钟/日期、托盘文字（含电池字形）、搜索框文字都叠一圈描边副本。
-- **图标衬底**：左侧/中间任务栏图标、右侧系统托盘图标可分别开关的圆角半透明衬底。
-- 左侧衬底关闭时，图标背景与高亮 **完全交还 Windows 原生绘制**（悬停/运行/活动窗口高亮都正常）。
+## 功能特性
 
-![任务栏效果](docs/taskbar-standalone.png)
+- **文字描边**：给任务栏按钮标签、时钟与日期、托盘文字（含电池/网络等字形图标）、搜索框文字叠加描边副本，冷色/亮色壁纸下也能读清楚。
+- **图标衬底**：左侧应用图标与右侧系统托盘可分别开关的圆角半透明底板，壁纸再花也不影响识别。
+- **原生优先**：左侧衬底关闭时，图标背景、悬停与运行指示完全交给 Windows 自己绘制，不改变系统原有手感。
+- **透明任务栏友好**：与 TranslucentTB 这类把任务栏变透明/模糊的工具叠加使用，是本工具的主要使用场景。
+- **改完即生效**：设置项热更新，不需要重启资源管理器或重新登录。
+- **托盘常驻**：托盘图标 + 右键菜单（设置 / 立即注入 / 重启任务栏 / 卸载 / 退出），默认开机自启，可在设置里关掉。
+- **不需要管理员权限**，也不需要安装任何运行时或服务。
 
-![右侧托盘](docs/taskbar-right.png)
+## 系统要求
 
-## 已安装位置
-
-| 内容 | 路径 |
+| 项目 | 要求 |
 |---|---|
-| 托盘程序 | `%LOCALAPPDATA%\TaskbarOutline\TaskbarOutline.exe` |
-| 注入模块 | `%LOCALAPPDATA%\TaskbarOutline\TaskbarOutline.Mod.dll` |
-| 符号文件 | `%LOCALAPPDATA%\TaskbarOutline\symbols\Taskbar.View.pdb` |
-| 设置（注册表） | `HKCU\Software\TaskbarOutline\Settings` |
-| 运行日志 | `%LOCALAPPDATA%\TaskbarOutline\host.log`、`taskbar-outline.log` |
-| 开机自启 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → `TaskbarOutline` |
+| 系统 | Windows 11 22H2 及以上（开发与验证环境：Windows 11 Build 26300） |
+| 运行时 | .NET Framework 4.8（系统自带） |
+| 权限 | 普通用户权限即可 |
 
-关闭 Windhawk 里那个原版模组：`HKLM\SOFTWARE\Windhawk\Engine\Mods\taskbar-text-outline` 的 `Disabled=1`（**已设置**，避免两边同时改写同一批 XAML 元素）。
+## 安装
 
-## 原理（和 Windhawk 版的差别只在外围）
+1. 到 [Releases](https://github.com/buleng02/taskbar-outline/releases/latest) 下载 `TaskbarOutline-release.zip`。
+2. 解压到任意目录（建议保留在固定位置，卸载与自启都依赖这个路径）。
+3. 双击 `TaskbarOutline.exe`。
 
-原来的模组逻辑（约 1200 行 C++/WinRT XAML 操作）**一行没改**，直接编进新 DLL。被替换掉的只有 Windhawk 运行时提供的那一层：
-
-| Windhawk 提供 | 本工具的替代 |
-|---|---|
-| 注入 explorer + 服务 | `TaskbarOutline.exe`：定位任务栏窗口 → `CreateRemoteThread(LoadLibraryW)` 注入 |
-| `Wh_GetIntSetting` 等设置 API | `src/whcompat.cpp` 读 `HKCU\Software\TaskbarOutline\Settings` |
-| `HookSymbols`（PDB 符号服务） | `src/symbols.cpp`：`dbghelp` + 本地 PDB，按未修饰签名精确匹配 |
-| `Wh_SetFunctionHook` | `src/hooking.cpp`：自写 x64 inline hook（5 字节短跳 + 近距离 trampoline） |
-| Mod 生命周期 / 设置热重载 | 命名事件 `Local\TaskbarOutline.SettingsChanged` |
-
-关键实现细节（都是踩出来的）：
-
-1. `Taskbar.View.dll` 的符号地址常常是 **linker 跳转桩**（`E9 rel32` + `CC CC`）。短跳只覆盖 5 字节，不破坏后面的真实序言；trampoline 必须分配在函数附近，否则重定位后的相对位移超出 `int32`。
-2. `ExperienceToggleButton::UpdateVisualStates` 的桩是 **共享分发桩**，钩上去会拿到错误的 `this` 而崩溃，因此对该符号只解析不挂钩（模组本身也不需要它）。
-3. `OnPointerMoved` 在 PDB 里有多个同名重载，按“模板实参 + 方法名”精确匹配；不唯一就放弃（模组把它标成 optional）。
-4. 符号文件名必须匹配 `Taskbar.View.dll` 的 CodeView GUID/Age，否则 dbghelp 会加载到错的 PDB。
-5. 模组要靠任务栏的 hook 触发才会有 XAML 根节点；DLL 启动后会把鼠标轻推到任务栏边缘一次来自举（可用 `AutoBootstrap=0` 关闭）。
+首次运行会把程序复制到 `%LOCALAPPDATA%\TaskbarOutline\`，注册开机自启，并把模块注入任务栏进程，任务栏立即变样。托盘出现图标（蓝底白框的小方块），右键可进设置。
 
 ## 使用
 
-- 双击 `TaskbarOutline.exe`（或重启后自动启动），托盘出现蓝色方块图标。
-- 右键菜单：暂停/恢复注入、设置、立即注入、重启任务栏、打开日志、退出。
-- 设置里的项目与 Windhawk 版一一对应，改完即时生效（不需要重启 explorer）。
+右键托盘图标：
 
-默认状态：`LeftIconPlate=0`（左侧无衬底，Windows 原生），`IconPlate=1`（右侧托盘保留衬底）。
+| 菜单项 | 作用 |
+|---|---|
+| 设置... | 打开设置窗口，改完即时生效 |
+| 立即注入到任务栏 | 手动重新注入（正常情况下不需要） |
+| 重启任务栏 | 重启资源管理器并重新注入 |
+| 打开日志 | 用记事本打开运行日志 |
+| 卸载... | 启动卸载程序 |
+| 暂停注入 / 退出 | 临时或永久停止工作 |
 
-## 验证记录（本机 Windows 11 26300）
+### 设置项
 
+| 设置 | 默认 | 说明 |
+|---|---|---|
+| 文字描边 | 开 | 描边总开关 |
+| 描边粗细 / 透明度 | 1 px / 100% | 描边副本的宽度与不透明度 |
+| 描边颜色 | 自动 | 自动按文字颜色取反，也可手动指定 |
+| 文字范围 | 全部 | 按钮标签、时钟、托盘文字、搜索框文字可分别开关 |
+| 左侧图标衬底 | 关 | 应用图标区的底板；关闭时使用 Windows 原生绘制 |
+| 托盘图标衬底 | 开 | 系统托盘区（时钟、网络、音量、输入法…）的底板 |
+| 衬底透明度 / 圆角 | 45% / 6 px | 底板外观 |
+| 衬底颜色 | 自动 | 跟随系统亮暗主题 |
+| 开机自启 | 开 | 写 `HKCU\...\Run` |
+
+设置保存在 `HKCU\Software\TaskbarOutline\Settings`，日志在 `%LOCALAPPDATA%\TaskbarOutline\`。
+
+## 工作原理
+
+实现上分两部分：一个常驻托盘的宿主程序，一个注入到 `explorer.exe` 的模块。
+
+1. **注入**：宿主程序通过任务栏窗口 `Shell_TrayWnd` 拿到资源管理器 PID，用 `CreateRemoteThread(LoadLibraryW)` 把自己的模块加载进去，同级权限，不需要提权。
+2. **符号定位**：模块用 `dbghelp` 读取 `symbols\Taskbar.View.pdb`，按未修饰的 C++ 签名解析任务栏内部的几个私有函数地址（PDB 文件名与 `Taskbar.View.dll` 的 CodeView GUID/Age 必须匹配）。
+3. **挂钩**：自写的 x64 inline hook 引擎在这些函数入口打 5 字节跳转，入口是 linker 跳转桩时只覆盖桩本身，trampoline 分配在目标函数附近以保证相对位移不越界。
+4. **改造视觉树**：钩子被任务栏的真实交互触发后，模块取得任务栏的 XAML 根节点，遍历可视树，为每个 `TextBlock` 生成一层描边副本，为图标容器套一个圆角 `Border`；随后挂到合成渲染回调上，在任务栏重建 UI 时自动重做一遍。
+5. **设置热更新**：宿主写注册表并触发命名事件 `Local\TaskbarOutline.SettingsChanged`，模块收到后重新读取设置并刷新，不需要重启。
+
+## 符号文件
+
+`symbols\Taskbar.View.pdb` 是从微软公共符号服务器下载的，用于定位任务栏内部函数。Windows 功能更新会改变 `Taskbar.View.dll`，届时符号失配，工具会安全降级（不改任务栏、不崩溃，只在日志里提示 `symbol not found`）。
+
+重新获取：
+
+```powershell
+pwsh -File .\tools\refresh-symbols.ps1
 ```
-[init] mod init ok (attempt 1)
-[init] bootstrap nudge 1
-[init] bootstrap ok after 1 nudge(s)
-hook: UpdateVisualStates
-hook: UpdateButtonPadding
-scan: sources=21 copies=0  borders=17 textOn=1 leftPlate=0 rightPlate=1
-plates applied: left=0 right=4
-scan: sources=21 copies=168 borders=17 textOn=1 leftPlate=0 rightPlate=1
-```
 
-设置热重载（等价于在设置窗口里勾选左侧衬底）：
+脚本会读 `Taskbar.View.dll` 的 CodeView 记录（GUID + Age），拼出符号服务器路径并下载对应 PDB 到安装目录的 `symbols\`，然后重启一次资源管理器即可。
 
-```
-Wh_ModSettingsChanged: leftPlate=1 ... -> plates applied: left=14 right=4
-Wh_ModSettingsChanged: leftPlate=0 ... -> plates released: 14 -> plates applied: left=0 right=4
-```
-
-稳定性：连续悬停任务栏、开关开始菜单、开关窗口后 explorer PID 不变，无崩溃事件。
-
-## 故障排查
+## 常见问题
 
 | 现象 | 处理 |
 |---|---|
-| 任务栏没变化 | 看 `taskbar-outline.log` 是否有 `mod init ok`；再看 `%TEMP%\taskbar-outline-debug.log` 是否有 `hook:` / `scan:` |
-| **托盘里找不到图标** | 图标默认可能被 Windows 收进 `^` 里。程序启动后会自动把图标设为"始终显示"（写 `HKCU\Control Panel\NotifyIconSettings` 的 `IsPromoted=1`）。若日志出现 `tray icon registration failed`，说明是系统托盘服务本身异常（连系统自带托盘程序也注册不上），注销或重启一次即可恢复 |
-| 日志里有 `symbol not found` | 系统更新后 `Taskbar.View.dll` 变了：运行 `tools\refresh-symbols.ps1` 重新下载 PDB，然后重启任务栏 |
-| explorer 反复重启 | 托盘程序会自动暂停注入并提示；点“恢复注入”前先看日志 |
-| 想彻底停用 | 托盘菜单“退出”，并删除自启项；注销或重启一次 explorer 即可完全卸载注入 |
+| 任务栏没有变化 | 看 `%LOCALAPPDATA%\TaskbarOutline\taskbar-outline.log` 是否有 `mod init ok`；再看 `%TEMP%\taskbar-outline-debug.log` 是否有 `hook:` / `scan:` 记录 |
+| 系统更新后失效 | 日志里出现 `symbol not found` 时，运行 `tools\refresh-symbols.ps1` 更新符号，再重启任务栏 |
+| 托盘里找不到图标 | Windows 会把新图标收进 `^`，程序启动后会自动把它设为“始终显示”。若日志出现 `tray icon registration failed`，说明系统托盘服务本身异常，注销或重启一次即可恢复 |
+| 资源管理器反复重启 | 程序会感知到并在连续三次后自动暂停注入，托盘提示后可从菜单恢复 |
+| 和 TranslucentTB / 圆角工具冲突 | 二者可以同时使用，它们是各自处理不同的元素；若出现异常，先关掉其它任务栏美化工具再试 |
+| 杀毒软件报警 | 注入与挂钩属于会被行为监控关注的操作，可把 `TaskbarOutline.Mod.dll` 加入信任 |
 
 ## 卸载
 
-### 一键卸载（推荐）
+推荐用一键卸载程序：双击安装目录里的 `Uninstall.exe`，或在托盘菜单选 **卸载...**。它会结束宿主进程、删除自启项、重启一次资源管理器（让注入的模块卸载）、删除程序文件与注册表设置，最后自删。
 
-双击安装目录里的 `Uninstall.exe`，或在托盘图标右键菜单选 **卸载...**：
+静默卸载（不弹确认框）：`Uninstall.exe --quiet`
 
-1. 结束托盘程序、删除开机自启项
-2. 重启一次资源管理器（注入的模块随之卸载，任务栏闪一下）
-3. 删除程序文件与注册表设置，最后自删
-
-支持静默模式：`Uninstall.exe --quiet`（不弹确认框）。
-
-### 手工卸载
+手工卸载：
 
 ```powershell
-# 1. 关掉托盘程序
 Get-Process TaskbarOutline -ErrorAction SilentlyContinue | Stop-Process -Force
-# 2. 删除自启
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name TaskbarOutline -ErrorAction SilentlyContinue
-# 3. 重启一次 explorer，注入的模块随之消失
 Get-Process explorer | Stop-Process -Force; Start-Sleep 3; Start-Process explorer
-# 4. 删除文件与设置
 Remove-Item "$env:LOCALAPPDATA\TaskbarOutline" -Recurse -Force
 Remove-Item 'HKCU:\Software\TaskbarOutline' -Recurse -Force
 ```
-
-如果想回到 Windhawk 版：把 `Disabled` 改回 0 并重启 explorer。
 
 ## 从源码构建
 
@@ -127,42 +122,40 @@ Remove-Item 'HKCU:\Software\TaskbarOutline' -Recurse -Force
 pwsh -File .\build.ps1
 ```
 
-- DLL 用 Windhawk 自带的 clang（C++/WinRT 头文件也来自它）编译，**运行期不需要 Windhawk**。
-- 托盘程序用 .NET Framework 4.8 的 `csc.exe` 编译，无需额外运行时。
-- 产物三个：`dist\TaskbarOutline.exe`、`dist\TaskbarOutline.Mod.dll`、`dist\Uninstall.exe`。
+依赖：
 
-## 发布到 GitHub（维护者用）
+- `clang++`（LLVM 或 Visual Studio 的 C++ 工具链），C++23
+- C++/WinRT 头文件（NuGet 包 `Microsoft.Windows.CppWinRT`，用 `CPPWINRT_INCLUDE` 指向其 `include` 目录）
+- .NET Framework 4.8 的 `csc.exe`（系统自带）
 
-```powershell
-pwsh -File .\publish.ps1 -Token <你的 PAT>
-```
+产物：`dist\TaskbarOutline.exe`、`dist\TaskbarOutline.Mod.dll`、`dist\Uninstall.exe`。
 
-脚本会：创建/复用仓库 `buleng02/taskbar-outline` → 推送 `main` → 创建 `v1.2.0` Release 并上传
-`TaskbarOutline-release.zip`（包含 exe、dll、卸载器、README、`refresh-symbols.ps1`）。
-Token 只需一次：classic PAT 勾 `repo`，或 fine-grained PAT 给该仓库 `Contents` + `Administration` 写权限。
-
-## 许可证
-
-[MIT](LICENSE)
-
-## 目录
+## 目录结构
 
 ```
 src\
-  whcompat.cpp        Windhawk API 兼容层（设置/日志/符号/hook 粘合）
-  hooking.cpp x64 inline hook 引擎（指令长度解码、重定位、trampoline）
-  symbols.cpp         dbghelp 符号解析（未修饰 C++ 签名 → 地址）
-  dllmain.cpp         注入入口、等待 Taskbar.View.dll、自举、设置监听
-  mod\taskbar_outline_mod.cpp   原 Windhawk 模组源码（未修改）
-host\TaskbarOutline.cs          托盘程序 / 注入器 / 设置界面
-tools\inject.ps1                手工注入（调试用）
-tools\refresh-symbols.ps1       系统更新后重新获取 Taskbar.View.pdb
-tools\admin-run.ps1             以管理员身份运行一个 Node 脚本（仅开发时用）
-build.ps1                       构建脚本
+  platform.cpp                    设置读取、日志、符号与挂钩的粘合层
+  hooking.cpp / hooking.h         x64 inline hook 引擎（指令解码、重定位、trampoline）
+  symbols.cpp / symbols.h         dbghelp 符号解析（未修饰签名 → 地址）
+  dllmain.cpp                     注入入口：等待任务栏模块、初始化、自举、设置监听
+  mod\taskbar_outline_mod.cpp     视觉树改造逻辑（描边副本、衬底、渲染回调）
+host\
+  TaskbarOutline.cs               托盘宿主：注入、守护、设置界面、自启
+  Uninstall.cs                    一键卸载程序
+tools\
+  refresh-symbols.ps1             重新下载 Taskbar.View.pdb
+  inject.ps1                      手动注入（调试用）
+build.ps1                         构建脚本
+publish.ps1                       发布脚本（建仓库 / 推送 / 发 Release）
 ```
 
 ## 已知限制
 
-- 依赖 `Taskbar.View.pdb` 的私有符号：Windows 功能更新后可能需要重跑 `refresh-symbols.ps1`。符号缺失时会安全降级（不注入钩子、不改任务栏），不会破坏系统。
-- 注入 explorer 属于典型的行为监控对象；本机 Defender 实时防护当前是关闭状态。若以后开启后拦截，需要在杀软里放行 `TaskbarOutline.Mod.dll` 或给 exe 签名。
-- 关闭左/右衬底切换、文字开关等设置都走同一套逻辑；只有首次注入需要让鼠标碰一下任务栏（或依赖自举机制）。
+- 依赖任务栏私有符号：Windows 功能更新后可能需要重新下载 PDB。
+- 仅支持 Windows 11：内部实现依赖 `Taskbar.View.dll` 的 XAML 结构，Windows 10 不适用。
+- 注入与挂钩属于会被安全软件关注的行为，遇到拦截时把模块加入信任即可。
+- 首次注入依赖任务栏自身的交互回调触发一次初始化，程序会把鼠标轻推到任务栏边缘来自举，通常一瞬间完成。
+
+## 许可证
+
+[MIT](LICENSE)

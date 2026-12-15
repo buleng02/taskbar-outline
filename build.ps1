@@ -16,21 +16,40 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src = Join-Path $root 'src'
 $dist = Join-Path $root 'dist'
 
-$clang = 'C:\Program Files\Windhawk\Compiler\bin\clang++.exe'
-$include = 'C:\Program Files\Windhawk\Compiler\include'
-if (-not (Test-Path -LiteralPath $clang)) {
-    $found = Get-Command clang++ -ErrorAction SilentlyContinue
-    if (-not $found) { throw 'clang++ not found (install LLVM or Windhawk)' }
-    $clang = $found.Source
+# 工具链：clang++（LLVM / Visual Studio 自带）+ C++/WinRT 头文件
+$clangCandidates = @()
+$found = Get-Command clang++ -ErrorAction SilentlyContinue
+if ($found) { $clangCandidates += $found.Source }
+if ($env:CLANGXX) { $clangCandidates += $env:CLANGXX }
+$clangCandidates += @(
+    'C:\Program Files\LLVM\bin\clang++.exe',
+    'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\Llvm\x64\bin\clang++.exe',
+    'C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Tools\Llvm\x64\bin\clang++.exe',
+    'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin\clang++.exe',
+    # 某些工具会自带一份私有 clang 工具链，存在就直接用
+    'C:\Program Files\Windhawk\Compiler\bin\clang++.exe'
+)
+$clang = $clangCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $clang) { throw 'clang++ not found: install LLVM or the Visual Studio C++ workload' }
+
+# C++/WinRT 头文件：环境变量 CPPWINRT_INCLUDE、NuGet 包目录、或 Windows SDK
+$includeCandidates = @()
+if ($env:CPPWINRT_INCLUDE) { $includeCandidates += $env:CPPWINRT_INCLUDE }
+$includeCandidates += @(Get-ChildItem -Path "$env:USERPROFILE\.nuget\packages\microsoft.windows.cppwinrt" -Directory -ErrorAction SilentlyContinue |
+    Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName 'include' })
+$includeCandidates += @('C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\cppwinrt')
+$includeCandidates += @('C:\Program Files\Windhawk\Compiler\include')
+$include = $includeCandidates | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'winrt')) } | Select-Object -First 1
+if (-not $include) {
+    throw 'C++/WinRT headers not found: install the "C++/WinRT" NuGet package and set CPPWINRT_INCLUDE'
 }
-if (-not (Test-Path -LiteralPath (Join-Path $include 'winrt'))) {
-    throw "C++/WinRT headers not found under $include"
-}
+Write-Output "clang: $clang"
+Write-Output "cppwinrt: $include"
 
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
 
 $sources = @(
-    (Join-Path $src 'whcompat.cpp'),
+    (Join-Path $src 'platform.cpp'),
     (Join-Path $src 'hooking.cpp'),
     (Join-Path $src 'symbols.cpp'),
     (Join-Path $src 'dllmain.cpp'),
