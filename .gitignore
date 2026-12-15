@@ -16,3 +16,6 @@ host-trace.txt
 .vs/
 .vscode/
 *.user
+# 本地 TLS 证书包（仅本机推送用）
+.git-ca-bundle.pem
+dist/*.zip
