@@ -67,7 +67,11 @@ try {
 
     # 带 token 的临时 URL 推送，避免把凭据写进 .git/config
     $pushUrl = "https://x-access-token:$Token@github.com/$Owner/$Repository.git"
-    git push $pushUrl "HEAD:main" --force-with-lease=main: 2>&1 | ForEach-Object { Write-Output $_ }
+    # 本机 schannel 的吊销检查常被网络策略挡住，统一走 openssl + 本地根证书包
+    $gitArgs = @('-c', 'credential.helper=', '-c', 'http.sslBackend=openssl')
+    $bundle = Join-Path $root '.git-ca-bundle.pem'
+    if (Test-Path $bundle) { $gitArgs += @('-c', "http.sslCAInfo=$bundle") }
+    git @gitArgs push $pushUrl "HEAD:main" 2>&1 | ForEach-Object { Write-Output $_ }
 
     # 3. Release
     if (-not $SkipRelease) {
@@ -83,11 +87,11 @@ try {
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
         Remove-Item $stage -Recurse -Force
 
-        $tag = 'v1.2.0'
+        $tag = 'v1.2.1'
         $releaseBody = @{
             tag_name = $tag
-            name     = 'TaskbarOutline v1.2.0'
-            body     = "独立版任务栏文字描边 / 图标衬底。解压后运行 TaskbarOutline.exe，卸载用 Uninstall.exe。`n`n首次运行若提示缺少符号，执行 refresh-symbols.ps1 重新拉取 Taskbar.View.pdb。"
+            name     = 'TaskbarOutline v1.2.1'
+            body     = "独立版任务栏文字描边 / 图标衬底。解压后运行 TaskbarOutline.exe，卸载用 Uninstall.exe。`n`n- 修复托盘图标句柄生命周期问题，图标不再偶发空白`n- 启动后自动把图标设为“始终显示”，不再被收进 ^`n- 托盘注册失败时给出明确提示而不是静默消失`n`n首次运行若提示缺少符号，执行 refresh-symbols.ps1 重新拉取 Taskbar.View.pdb。"
             draft    = $false
             prerelease = $false
         } | ConvertTo-Json
