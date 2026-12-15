@@ -91,7 +91,15 @@ try {
         $releaseBody = @{
             tag_name = $tag
             name     = 'TaskbarOutline v1.2.1'
-            body     = "独立版任务栏文字描边 / 图标衬底。解压后运行 TaskbarOutline.exe，卸载用 Uninstall.exe。`n`n- 修复托盘图标句柄生命周期问题，图标不再偶发空白`n- 启动后自动把图标设为“始终显示”，不再被收进 ^`n- 托盘注册失败时给出明确提示而不是静默消失`n`n首次运行若提示缺少符号，执行 refresh-symbols.ps1 重新拉取 Taskbar.View.pdb。"
+            body     = (@(
+                '独立版任务栏文字描边 / 图标衬底。解压后运行 TaskbarOutline.exe，卸载用 Uninstall.exe。',
+                '',
+                '- 修复托盘图标句柄生命周期问题，图标不再偶发空白',
+                '- 启动后自动把图标设为「始终显示」，不再被收进隐藏区',
+                '- 托盘注册失败时给出明确提示，而不是静默消失',
+                '',
+                '首次运行若提示缺少符号，执行 refresh-symbols.ps1 重新拉取 Taskbar.View.pdb。'
+            ) -join "`n")
             draft    = $false
             prerelease = $false
         } | ConvertTo-Json
